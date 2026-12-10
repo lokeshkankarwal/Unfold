@@ -1,50 +1,64 @@
 import 'server-only'
-import {DatabaseSync} from 'node:sqlite'
-import {mkdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {MongoClient, ObjectId} from 'mongodb'
 
-let connection: DatabaseSync | undefined
-export function db() {
-  if (connection) return connection
-  const dir = process.env.UNFOLD_DATA_DIR || join(process.cwd(), '.unfold')
-  mkdirSync(dir, {recursive:true, mode:0o700})
-  const database = new DatabaseSync(join(dir, 'unfold.sqlite'))
-  database.exec(`
-    PRAGMA busy_timeout=5000;
-    PRAGMA journal_mode=WAL;
-    PRAGMA foreign_keys=ON;
-    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS logins(token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL, payload TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id,created_at);
-    CREATE TABLE IF NOT EXISTS chat_messages(id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), contact TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS chat_owner ON chat_messages(user_id,contact,id);
-    CREATE TABLE IF NOT EXISTS usage(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), started INTEGER NOT NULL, cost INTEGER NOT NULL, pending INTEGER NOT NULL);
-    CREATE INDEX IF NOT EXISTS usage_owner ON usage(user_id,started);
-  `)
-  connection = database
-  return database
-}
+type User = {_id:string,email:string,name:string,salt:string,hash:string}
+type Login = {_id:string,user_id:string,expires:Date}
+type Saved = {_id:string,user_id:string,created_at:string,payload:Record<string,unknown>}
+type Exchange = {_id?:ObjectId,user_id:string,contact:string,created_at:string,user:string,assistant:string}
+type Usage = {_id:string,user_id:string,started:number,cost:number,pending:boolean}
+let connection: ReturnType<typeof connect> | undefined
 
-export function reserve(id:string, user:string, amount:number) {
-  const conn = db(), now = Date.now()
-  conn.exec('BEGIN IMMEDIATE')
+async function connect() {
+  const uri=process.env.MONGODB_URI
+  if(!uri) throw Error('Set MONGODB_URI to enable accounts and chat.')
+  const client=new MongoClient(uri,{serverSelectionTimeoutMS:5000})
   try {
-    let result = 'ok'
-    const counts = conn.prepare('SELECT count(*) AS day, count(CASE WHEN started>? THEN 1 END) AS minute, count(CASE WHEN pending=1 AND started>? THEN 1 END) AS busy FROM usage WHERE user_id=? AND started>?').get(now-60000,now-60000,user,now-86400000)!
-    if (conn.prepare('SELECT 1 FROM usage WHERE id=?').get(id)) result='duplicate'
-    else if (Number(counts.busy)) result='busy'
-    else if (Number(counts.day)>=50 || Number(counts.minute)>=6) result='rate_limit'
-    else if (Number(conn.prepare('SELECT coalesce(sum(cost),0) AS cost FROM usage').get()!.cost)+amount>1_000_000_000) result='budget_reached'
-    else conn.prepare('INSERT INTO usage VALUES (?,?,?,?,1)').run(id,user,now,amount)
-    conn.exec('COMMIT')
-    return result
-  } catch (error) {
-    conn.exec('ROLLBACK')
+    await client.connect()
+    const database=client.db(process.env.MONGODB_DATABASE||'unfold')
+    const users=database.collection<User>('users')
+    const logins=database.collection<Login>('logins')
+    const sessions=database.collection<Saved>('sessions')
+    const exchanges=database.collection<Exchange>('exchanges')
+    const usage=database.collection<Usage>('usage')
+    const budget=database.collection<{_id:string,revision:number}>('budget')
+    await Promise.all([
+      users.createIndex({email:1},{unique:true}),
+      logins.createIndex({expires:1},{expireAfterSeconds:0}),
+      sessions.createIndex({user_id:1,created_at:-1}),
+      exchanges.createIndex({user_id:1,contact:1,_id:-1}),
+      usage.createIndex({user_id:1,started:-1}),
+      budget.updateOne({_id:'global'},{$inc:{revision:0}},{upsert:true}),
+    ])
+    return {client,users,logins,sessions,exchanges,usage,budget}
+  } catch(error) {
+    await client.close()
     throw error
   }
 }
 
-export function settle(id:string, cost:number|null) {
-  db().prepare('UPDATE usage SET cost=coalesce(?,cost), pending=0 WHERE id=? AND pending=1').run(cost,id)
+export function db() {
+  return connection??=connect().catch(error=>{connection=undefined;throw error})
+}
+
+export async function reserve(id:string,user:string,cost:number) {
+  const {client,usage,budget}=await db()
+  return client.withSession(session=>session.withTransaction(async()=>{
+    // Serialize reservations before reading usage to enforce the shared cap.
+    await budget.updateOne({_id:'global'},{$inc:{revision:1}},{session})
+    const now=Date.now()
+    if(await usage.findOne({_id:id},{session}))return 'duplicate'
+    const recent=await usage.find({user_id:user,started:{$gt:now-86400000}},{session}).toArray()
+    const minute=recent.filter(row=>row.started>now-60000)
+    if(minute.some(row=>row.pending))return 'busy'
+    if(minute.length>=6||recent.length>=50)return 'rate_limit'
+    const [total]=await usage.aggregate<{cost:number}>([{$group:{_id:null,cost:{$sum:'$cost'}}}],{session}).toArray()
+    if((total?.cost??0)+cost>1_000_000_000)return 'budget_reached'
+    await usage.insertOne({_id:id,user_id:user,started:now,cost,pending:true},{session})
+    return 'ok'
+  }))
+}
+
+export async function settle(id:string,cost:number|null) {
+  const {usage}=await db()
+  await usage.updateOne({_id:id,pending:true},{$set:cost===null?{pending:false}:{pending:false,cost}})
 }

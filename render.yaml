@@ -2,16 +2,12 @@ services:
   - type: web
     name: unfold
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/chat
-    disk:
-      name: unfold-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 24.11.1
-      - key: UNFOLD_DATA_DIR
-        value: /var/data
+      - key: MONGODB_URI
+        sync: false

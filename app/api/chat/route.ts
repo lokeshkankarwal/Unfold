@@ -29,17 +29,18 @@ export async function POST(req:Request) {
  if(!user)return fail('Sign in to start a conversation.',401,'sign_in');
  const contact=d.kind==='roleplay'?d.contactId:undefined;
  if(contact){
-  const recent=db().prepare('SELECT role,content FROM chat_messages WHERE user_id=? AND contact=? ORDER BY id DESC LIMIT 16').all(user.id,contact);
-  d.history=recent.reverse().map(row=>({role:row.role==='user'?'user':'assistant',content:String(row.content)}));
+  const recent=await (await db()).exchanges.find({user_id:user.id,contact}).sort({_id:-1}).limit(8).toArray();
+  d.history=recent.reverse().flatMap(row=>[
+   {role:'user',content:row.user},{role:'assistant',content:row.assistant},
+  ]);
  }
- function reply(text:string,mode:'mock'|'live'){
+ async function reply(text:string,mode:'mock'|'live'){
   if(contact && d.action==='message'){
-   const connection=db(), now=new Date().toISOString();
-   connection.prepare('INSERT INTO chat_messages(user_id,contact,role,content,created_at) VALUES (?,?,?,?,?),(?,?,?,?,?)')
-    .run(user!.id,contact,'user',d.text,now,user!.id,contact,'assistant',text,now);
+   await (await db()).exchanges.insertOne({user_id:user!.id,contact,user:d.text,assistant:text,created_at:new Date().toISOString()});
   }
   return NextResponse.json({text,mode});
  }
+
  if(isMock()){
   const result=mockReply(d.kind,d.text||[...d.history].reverse().find(m=>m.role==='user')?.content||'',d.scenario,d.action,d.tone,d.history.length,relationship(d.character));
   return 'text' in result && typeof result.text==='string'?reply(result.text,'mock'):NextResponse.json({...result,mode:'mock'});
@@ -59,7 +60,7 @@ export async function POST(req:Request) {
  // nano-USD/token: 100 input, 500 output. Do not assume cache discounts.
  const reserved=inputBound*100+maxOutput*500;
  let gate:string;
- try {gate=reserve(d.requestId,user.id,reserved)} catch {return fail('Chat is taking a short break. Please try again later.',503,'budget_unavailable')}
+ try {gate=await reserve(d.requestId,user.id,reserved)} catch {return fail('Chat is taking a short break. Please try again later.',503,'budget_unavailable')}
  if(gate!=='ok'){
   if(gate==='budget_reached')return fail('Our small test budget has been used up. Your conversations are safe, and the pose gallery is still here.',403,'budget_reached');
   if(gate==='duplicate')return fail('This message has already been submitted. Please send a new message.',409,'duplicate');
@@ -69,7 +70,7 @@ export async function POST(req:Request) {
   const response=await openai().responses.create({model:'gpt-6-luna',service_tier:'default',instructions,input,max_output_tokens:maxOutput,reasoning:{effort:'none'},store:false,...(d.kind==='advice'?{text:{format:adviceFormat}}:{})});
   const usage=response.usage;
   const actual=usage?Math.ceil(usage.input_tokens*100+usage.output_tokens*500):null;
-  try {settle(d.requestId,actual)} catch {return fail('Your reply could not be finalised.',503,'accounting_unavailable')}
+  try {await settle(d.requestId,actual)} catch {return fail('Your reply could not be finalised.',503,'accounting_unavailable')}
   if(response.status!=='completed'||!response.output_text)return fail('Luna couldn’t finish that reply. Try a shorter message.',502,'incomplete');
   if(d.kind==='advice'){
    const result=adviceSchema.safeParse(JSON.parse(response.output_text));if(!result.success)return fail('Luna couldn’t format that advice. Please try again.',502,'invalid_response');
@@ -80,7 +81,7 @@ export async function POST(req:Request) {
   const e=err as {code?:string;type?:string;status?:number};
   // Explicit pre-generation 4xx errors cost nothing; timeouts/5xx may have been billed.
   const definite=Boolean(e.status&&[400,401,403,404,429].includes(e.status));
-  settle(d.requestId,definite?0:null);
+  await settle(d.requestId,definite?0:null).catch(()=>{});
   if(['insufficient_quota','api_key_spend_limit_exceeded','project_spend_limit_exceeded','organization_usage_limit_exceeded'].includes(e.code||'')||e.type==='insufficient_quota')return fail('Live chat is resting because API credits or a provider spending limit have been reached. You can still browse poses.',503,'credits_exhausted');
   if(e.status===429)return fail('Luna is getting a lot of messages. Please wait a moment and try again.',429,'provider_rate_limit');
   return fail('Luna couldn’t connect just now. Your message hasn’t been saved. Please try again later.',502,'connection_error');

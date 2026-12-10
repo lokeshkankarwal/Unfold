@@ -4,7 +4,7 @@ A local Next.js app with three screens. Poses has searchable Pexels and Unsplash
 
 ## Run locally
 
-Use Node 24 or newer for built-in SQLite. Run `npm ci` and `npm run dev`. Open http://localhost:3000 and select **Create an account**. On a phone connected to the same Wi-Fi, open the computer’s local network address on port 3000. The server must stay running.
+Use Node 24 and a MongoDB Atlas cluster or another MongoDB replica set. Copy `.env.example` to `.env.local` and set `MONGODB_URI`. Run `npm ci` and `npm run dev`. Open http://localhost:3000 and select **Create an account**. On a phone connected to the same Wi-Fi, open the computer’s local network address on port 3000. The server must stay running.
 
 Register with a name, unique email, and password. Returning users enter their email and password. The server validates the email format. Sign out under **Account**.
 
@@ -16,11 +16,11 @@ The app runs in mock mode until a key is supplied. For live Chats and Advice add
 OPENAI_API_KEY=your_openai_api_key_here
 ```
 
-Set `AI_MODE=mock` to keep using scripted replies with a key installed. The server calls the Responses API using `gpt-6-luna` only when a signed-in user requests a reply. Past messages and output length are bounded. SQLite reservations enforce a shared estimated $1 budget and per-user limits. Photos load directly from the image services.
+Set `AI_MODE=mock` to keep using scripted replies with a key installed. The server calls the Responses API using `gpt-6-luna` only when a signed-in user requests a reply. Past messages and output length are bounded. MongoDB reservations enforce a shared estimated $1 budget and per-user limits. Photos load directly from the image services.
 
-## Local storage
+## Database storage
 
-The app creates `.unfold/unfold.sqlite` on first use. Keep the directory on a persistent disk with the server. SQLite stores users, salted password hashes, hashed session tokens, opted-in conversations and usage accounting. Each saved conversation can be listed or deleted only by its owner. The usage table contains timing and cost data. Contact edits are kept in the browser per account.
+MongoDB stores users, salted password hashes, hashed session tokens, completed chat exchanges, manually saved conversations, and usage accounting. The usage collection contains timing and cost data. Contact edits are kept in the browser per account. The default database is `unfold`. Set `MONGODB_DATABASE` to choose another name. Existing local SQLite data stays in its original file. A fresh MongoDB deployment starts with a new database.
 
 ## Routes
 
@@ -31,6 +31,8 @@ The app creates `.unfold/unfold.sqlite` on first use. Keep the directory on a pe
 
 ## Chat history and hosting
 
-Chats automatically stores completed exchanges in SQLite and reloads them after sign-in. Luna receives a bounded portion of the selected contact’s recent conversation to adapt its replies. Advice can be saved separately.
+Chats automatically stores completed exchanges in MongoDB and reloads them after sign-in. Luna receives a bounded portion of the selected contact’s recent conversation to adapt its replies. Advice can be saved separately.
 
-The Render Blueprint uses a persistent disk for SQLite. It requires a paid service. A fresh deployment starts with an empty database and scripted replies. Add the OpenAI key in the hosting dashboard when ready.
+The Render Blueprint uses a free web service with MongoDB Atlas for persistence. Set `MONGODB_URI` in Render using an Atlas database user with read/write permissions on the app database. In Atlas Network Access, allow the outbound IP ranges shown on the Render service. Atlas supplies the database URI separately from the OpenAI key.
+
+Add `OPENAI_API_KEY` in Render when you want live replies. Until then, Chats and Advice use scripted replies. Pose photos load directly from Pexels and Unsplash using the bundled catalog.
