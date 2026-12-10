@@ -9,7 +9,7 @@ type Usage = {_id:string,user_id:string,started:number,cost:number,pending:boole
 let connection: ReturnType<typeof connect> | undefined
 
 async function connect() {
-  const uri=process.env.MONGODB_URI
+  const uri=process.env.MONGODB_URI?.trim()
   if(!uri) throw Error('Set MONGODB_URI to enable accounts and chat.')
   const client=new MongoClient(uri,{serverSelectionTimeoutMS:5000})
   try {
@@ -27,7 +27,7 @@ async function connect() {
       sessions.createIndex({user_id:1,created_at:-1}),
       exchanges.createIndex({user_id:1,contact:1,_id:-1}),
       usage.createIndex({user_id:1,started:-1}),
-      budget.updateOne({_id:'global'},{$inc:{revision:0}},{upsert:true}),
+      budget.updateOne({_id:'global'},{$setOnInsert:{revision:0}},{upsert:true}),
     ])
     return {client,users,logins,sessions,exchanges,usage,budget}
   } catch(error) {

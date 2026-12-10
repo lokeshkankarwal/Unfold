@@ -15,8 +15,20 @@ export async function POST(req:Request){
     return await authenticate(req)
   } catch(err) {
     const failure=err as {name?:string,code?:string|number}
-    console.error('Account request failed', failure.name, failure.code)
-    return error('Accounts are temporarily unavailable. Please try again shortly.',503)
+    const issues: Record<string,string> = {
+      MongoParseError:'DATABASE_URI_INVALID',
+      MongoServerSelectionError:'DATABASE_UNREACHABLE',
+      MongoNetworkError:'DATABASE_UNREACHABLE',
+      MongoNetworkTimeoutError:'DATABASE_UNREACHABLE',
+      ENOTFOUND:'DATABASE_DNS',
+      ECONNREFUSED:'DATABASE_UNREACHABLE',
+      '18':'DATABASE_AUTH',
+      '8000':'DATABASE_AUTH',
+      '13':'DATABASE_PERMISSION',
+    }
+    const code=issues[String(failure.code)]??issues[String(failure.name)]??'ACCOUNT_UNAVAILABLE'
+    console.error('Account request failed',code,failure.name,failure.code)
+    return Response.json({error:'Accounts are temporarily unavailable. Reference: '+code,code},{status:503})
   }
 }
 
