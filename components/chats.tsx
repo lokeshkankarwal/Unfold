@@ -8,9 +8,9 @@ type Thread={lines:Line[],draft:string,done?:boolean,saved?:boolean,error?:strin
 const blank:Thread={lines:[],draft:''}
 const initial:Contact[]=[
  ['friend','Friend'],['brother','Brother'],['father','Father'],['mother','Mother'],
- ['sister','Sister'],['girlfriend','Girlfriend'],['wife','Wife'],['side-chick','Side chick'],
- ['club','Girl I met at the club'],
+ ['sister','Sister'],['girlfriend','Girlfriend'],['wife','Wife'],['crush','Crush'],
 ].map(([id,label])=>({id,name:label,relation:label}))
+const retiredPresets=new Set(['side-chick','club'])
 const line=(content:string,role:Line['role']='assistant'):Line=>({role,content,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})})
 function Avatar({person}:{person:Contact}){return <span className={'avatar hue'+person.name.charCodeAt(0)%5}>{person.photo?<img alt="" src={person.photo}/>:person.name.slice(0,1).toUpperCase()}</span>}
 export default function Chats({save,owner}:{owner:string,save:(body:object)=>Promise<boolean>}){
@@ -32,7 +32,7 @@ export default function Chats({save,owner}:{owner:string,save:(body:object)=>Pro
  },[])
  const bottom=useRef<HTMLDivElement>(null)
  const key='unfold.contacts.'+owner
- useEffect(()=>{try{const local=localStorage.getItem(key);if(local){const contacts:Contact[]=JSON.parse(local);setPeople([...contacts,...initial.filter(c=>!contacts.some(p=>p.id===c.id))])}}catch{}},[key])
+ useEffect(()=>{try{const local=localStorage.getItem(key);if(local){const contacts=(JSON.parse(local) as Contact[]).filter(contact=>!retiredPresets.has(contact.id));setPeople([...contacts,...initial.filter(c=>!contacts.some(p=>p.id===c.id))])}}catch{}},[key])
  const person=people.find(c=>c.id===selected)||people[0], id=person.id,t=threads[id]||blank
  function patch(changes:Partial<Thread>){setThreads(prev=>({...prev,[id]:{...(prev[id]||blank),...changes}}))}
  function choose(contact:Contact){select(contact.id);setOpen(true)}
@@ -62,6 +62,6 @@ export default function Chats({save,owner}:{owner:string,save:(body:object)=>Pro
  </section>
  {edit&&<div className="modal-overlay" onClick={()=>setEdit(null)}><form role="dialog" aria-label="Contact details" className="account-modal editor" onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();const c={...edit,name:edit.name.trim(),relation:edit.relation.trim()};if(!c.name||!c.relation)return warn('Enter a name and relationship.');const list=people.some(x=>x.id===c.id)?people.map(x=>x.id===c.id?c:x):[c,...people];try{localStorage.setItem(key,JSON.stringify(list))}catch{return warn('Storage full. Try a smaller photo.')};setPeople(list);choose(c);setEdit(null)}}>
  <button type="button" className="modal-close" aria-label="Close" onClick={()=>setEdit(null)}><X/></button><h2>Contact details</h2><label className="pick"><Avatar person={edit}/><Camera size={18}/> Change photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>photo(e.target.files?.[0])}/></label>{edit.photo&&<button type="button" onClick={()=>setEdit({...edit,photo:undefined})}>Remove photo</button>}
- <label>Name<input autoFocus required maxLength={50} value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label>Relationship<input required placeholder="e.g. Cousin" maxLength={40} value={edit.relation} onChange={e=>setEdit({...edit,relation:e.target.value})}/></label><small>Contact and photo stay on this device.</small>{warning&&<p>{warning}</p>}<button className="primary-button">Save contact</button></form></div>}
+ <label>Name<input autoFocus required maxLength={50} value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label>Relationship<input readOnly={edit.id==='crush'} required placeholder="e.g. Cousin" maxLength={40} value={edit.relation} onChange={e=>setEdit({...edit,relation:e.target.value})}/></label><small>Contact and photo stay on this device.</small>{warning&&<p>{warning}</p>}<button className="primary-button">Save contact</button></form></div>}
  </div>
 }

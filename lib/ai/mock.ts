@@ -3,6 +3,11 @@ export function mockReply(kind:string,text:string,scenarioId:string,action:strin
  const hindi=/[\u0900-\u097f]/.test(text), hinglish=/\b(yaar|bhai|papa|mujhe|kaise|nahi|hai|kya|tum|chahiye)\b/i.test(text);
  if(kind==='advice') return {nextStep:hindi?'पहले पूछें कि क्या अभी बात करने का सही समय है।':hinglish?'Pehle poochho ki kya abhi baat karne ka sahi time hai.':'Choose a quiet moment and ask if they have a few minutes to talk.',openingLines:hindi?['क्या हम थोड़ी देर बात कर सकते हैं? मैं आपकी बात भी समझना चाहता हूँ।']:hinglish?['Kya hum thodi der baat kar sakte hain? Main aapki baat bhi samajhna chahta hoon.']:['“Could we talk for a few minutes? There’s something I’d like to share, and I want to hear your side too.”'],ifTheyDecline:hindi?'ठीक है, कोई दबाव नहीं। जब आप तैयार हों तब बात कर सकते हैं।':hinglish?'Theek hai, koi pressure nahi. Jab aap ready ho tab baat kar sakte hain.':'“No pressure. I understand. We can leave it here, or talk another time if you’d like.”'};
  if(action==='end')return {text:hindi?'“मैं अपनी बात शांति से कहना चाहता हूँ, और आपकी बात भी सुनना चाहता हूँ।”':hinglish?'“Main apni baat calmly rakhna chahta hoon, aur aapki baat bhi sunna chahta hoon.”':'“I’d like to share how I feel, and I want to understand your side too.”'};
+ if(relation==='crush'){
+  const asksToDate=/girlfriend|dating|date me|go out with me|relationship|गर्लफ्रेंड|रिलेशनशिप/i.test(text);
+  if(asksToDate)return {text:hindi?'तुमसे बात करना अच्छा लगता है, लेकिन मैं तुम्हारी गर्लफ्रेंड नहीं बनना चाहती।':hinglish?'Tumse baat karna achha lagta hai, but girlfriend nahi banna chahti.':'I’m happy to chat, but I don’t want to be your girlfriend.'};
+  return {text:hindi?'अच्छा, अब एक ज़रूरी सवाल। चाय या कॉफ़ी? 😄':hinglish?'Achha, ek serious question. Chai ya coffee? 😄':'Important question. What snack would you bring to a movie night? 😄'};
+ }
  if(action==='start')return {text:[...scenarios,...generalIdeas].find(s=>s.id===scenarioId)?.intro||'Hey, I’m listening. What’s on your mind?'};
  if(scenarioId==='free'||scenarioId!=='remote'&&tone==='playful'){
  const role=relation.toLowerCase();

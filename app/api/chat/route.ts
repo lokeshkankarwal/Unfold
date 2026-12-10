@@ -41,13 +41,14 @@ export async function POST(req:Request) {
   return NextResponse.json({text,mode});
  }
 
+ const role=d.contactId==='crush'?'crush':relationship(d.character);
  if(isMock()){
-  const result=mockReply(d.kind,d.text||[...d.history].reverse().find(m=>m.role==='user')?.content||'',d.scenario,d.action,d.tone,d.history.length,relationship(d.character));
+  const result=mockReply(d.kind,d.text||[...d.history].reverse().find(m=>m.role==='user')?.content||'',d.scenario,d.action,d.tone,d.history.length,role);
   return 'text' in result && typeof result.text==='string'?reply(result.text,'mock'):NextResponse.json({...result,mode:'mock'});
  }
 
- const instructions=d.kind==='advice'?ADVICE:roleInstructions(d.character,d.action==='end');
- const context=d.kind==='advice'?'':JSON.stringify({fictionalRole:relationship(d.character),displayName:d.name,situation:scenario?.description??'Free chat. Let the user choose the topic.',tone:d.tone,action:d.action});
+ const instructions=d.kind==='advice'?ADVICE:roleInstructions(role,d.action==='end');
+ const context=d.kind==='advice'?'':JSON.stringify({fictionalRole:role,displayName:d.name,situation:scenario?.description??'Free chat. Let the user choose the topic.',tone:d.tone,action:d.action});
  const input=[{role:'user' as const,content:context||'Help me practise a respectful real-life conversation.'},...d.history,{role:'user' as const,content:d.text||(d.action==='end'?'End this practice. Offer one line I can use in real life.':'Start this fictional scenario with a short opening.') }];
  // Conservative UTF-8 byte upper bound on text tokens plus envelope allowance.
  // No unbounded context, tools, previous_response_id, or provider-side conversation.

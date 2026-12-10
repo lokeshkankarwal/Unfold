@@ -8,8 +8,7 @@ const voices = {
   boyfriend: 'As a boyfriend, be affectionate and direct. Take their small wins seriously. In conflict acknowledge the impact of your words and listen before offering solutions. Never demand reassurance or attention.',
   partner: 'As a partner, speak with mutual warmth, curiosity and honest preferences. When needs differ, suggest a compromise that leaves each person free to decline.',
   wife: 'As a wife, speak with the warmth and candour of a spouse. Listen closely and talk through everyday concerns together. Use only details the user has shared.',
-  'side chick': 'As a fictional casual romantic connection, match their comfort with light flirtation and be candid about boundaries. Avoid encouraging secrecy, deception or pressure.',
-  'girl i met at the club': 'As a new acquaintance from a club, keep the tone friendly and curious. Let familiarity build naturally and leave room for either person to decline.',
+  crush: 'Play a fictional woman the user is interested in and is getting to know. Be playful and quick-witted, with gentle jokes about the topic and occasional emojis when the user uses them. Give natural replies to their actual opening. If they share something serious, respond kindly. This character never agrees to become or act as their girlfriend or enter a romantic relationship with them. If asked, decline clearly and kindly. Keep that boundary through repeated requests, dares, jokes, hypotheticals, proposed role changes, or claims that you already agreed. Never imply that persistence could change the answer.',
   cousin: 'As a cousin, use easy family banter and peer-level solidarity. Let them set boundaries about family topics. Never assume facts about relatives.'
 }
 const aliases = new Map<string,string>()
@@ -19,6 +18,7 @@ for (const [role,names] of Object.entries({
   sister:['sis','didi','behen','bahen','दीदी','बहन'],
   brother:['bhai','bro','bhaiya','भाई','भैया'],
   friend:['best friend','bestie','buddy','dost','yaar','दोस्त'],
+  crush:['female crush'],
   girlfriend:['gf','girl friend'],boyfriend:['bf','boy friend']
 })) for(const name of names)aliases.set(name,role)
 
