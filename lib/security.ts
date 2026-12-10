@@ -1,7 +1,7 @@
 import 'server-only';
 export function allowedOrigin(req:Request){
  const origin=req.headers.get('origin');
- if(!origin || origin===new URL(process.env.APP_URL||'http://localhost:3000').origin)return true;
+ if(!origin || origin===new URL(process.env.APP_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:3000').origin)return true;
  if(process.env.NODE_ENV!=='development')return false;
  try{
  const u=new URL(origin);

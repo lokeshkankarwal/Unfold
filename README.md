@@ -28,3 +28,9 @@ The app creates `.unfold/unfold.sqlite` on first use. Keep the directory on a pe
 - `/api/chat` reports mock/live mode or handles a role-play or advice request.
 - `/api/sessions` lists and saves the signed-in user’s conversations.
 - `/api/sessions/[id]` deletes an owned conversation.
+
+## Chat history and hosting
+
+Chats automatically stores completed exchanges in SQLite and reloads them after sign-in. Luna receives a bounded portion of the selected contact’s recent conversation to adapt its replies. Advice can be saved separately.
+
+The Render Blueprint uses a persistent disk for SQLite. It requires a paid service. A fresh deployment starts with an empty database and scripted replies. Add the OpenAI key in the hosting dashboard when ready.

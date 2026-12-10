@@ -6,7 +6,7 @@ import {join} from 'node:path'
 let connection: DatabaseSync | undefined
 export function db() {
   if (connection) return connection
-  const dir = join(process.cwd(), '.unfold')
+  const dir = process.env.UNFOLD_DATA_DIR || join(process.cwd(), '.unfold')
   mkdirSync(dir, {recursive:true, mode:0o700})
   const database = new DatabaseSync(join(dir, 'unfold.sqlite'))
   database.exec(`
@@ -17,6 +17,8 @@ export function db() {
     CREATE TABLE IF NOT EXISTS logins(token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), created_at TEXT NOT NULL, payload TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id,created_at);
+    CREATE TABLE IF NOT EXISTS chat_messages(id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), contact TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS chat_owner ON chat_messages(user_id,contact,id);
     CREATE TABLE IF NOT EXISTS usage(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), started INTEGER NOT NULL, cost INTEGER NOT NULL, pending INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS usage_owner ON usage(user_id,started);
   `)
