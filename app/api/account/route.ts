@@ -11,6 +11,16 @@ const fields=z.object({action:z.enum(['signup','signin']),name:z.string().trim()
 const error=(message:string,status:number)=>Response.json({error:message},{status})
 export async function GET(){return Response.json({user:await currentUser()??null},{headers:{'Cache-Control':'no-store'}})}
 export async function POST(req:Request){
+  try {
+    return await authenticate(req)
+  } catch(err) {
+    const failure=err as {name?:string,code?:string|number}
+    console.error('Account request failed', failure.name, failure.code)
+    return error('Accounts are temporarily unavailable. Please try again shortly.',503)
+  }
+}
+
+async function authenticate(req:Request){
   if(!allowedOrigin(req)) return error('Invalid origin.',403)
   const parsed=fields.safeParse(await req.json().catch(()=>null))
   if(!parsed.success) return error('Enter a valid email and a password of 8–128 characters.',400)

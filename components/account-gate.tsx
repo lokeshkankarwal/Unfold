@@ -18,8 +18,8 @@ export default function AccountGate({children}:{children:(user:User,logout:()=>P
     const form=new FormData(e.currentTarget)
     try{
       const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:signup?'signup':'signin',name:form.get('name')??undefined,email:String(form.get('email')).trim(),password:form.get('password')})})
-      const data=await r.json()
-      if(!r.ok)throw Error(data.error)
+      const data=await r.json().catch(()=>null)
+      if(!r.ok||!data?.user)throw Error(data?.error||'Accounts are temporarily unavailable. Please try again shortly.')
       setUser(data.user)
     }catch(err){setError(err instanceof Error?err.message:'Please try again.')}finally{setBusy(false)}
   }
