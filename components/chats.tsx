@@ -8,7 +8,7 @@ type Thread={lines:Line[],draft:string,done?:boolean,saved?:boolean,error?:strin
 const blank:Thread={lines:[],draft:''}
 const initial:Contact[]=[
  ['friend','Friend'],['brother','Brother'],['father','Father'],['mother','Mother'],
- ['sister','Sister'],['girlfriend','Girlfriend'],['wife','Wife'],['crush','Crush'],
+ ['sister','Sister'],['girlfriend','Girlfriend'],['boyfriend','Boyfriend'],['wife','Wife'],['crush','Crush'],
 ].map(([id,label])=>({id,name:label,relation:label}))
 const retiredPresets=new Set(['side-chick','club'])
 const line=(content:string,role:Line['role']='assistant'):Line=>({role,content,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})})
